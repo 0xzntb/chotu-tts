@@ -3,6 +3,9 @@ from __future__ import annotations
 import pytest
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from chotu_tts.cli.textnorm import is_british_voice, resolve_lang, text_to_phoneme_ids
@@ -70,6 +73,31 @@ def test_british_variant_differs(hf_assets):
     us = text_to_phoneme_ids("schedule tomato", hf_assets["vocab"], "af_bella")
     gb = text_to_phoneme_ids("schedule tomato", hf_assets["vocab"], "bf_emma")
     assert us != gb
+
+
+def test_missing_hu_pack_error_names_language_and_cache(tmp_path):
+    vocab = tmp_path / "vocab.json"
+    vocab.write_text("{}", encoding="utf-8")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(Path(__file__).resolve().parents[3] / "src"), env.get("PYTHONPATH", "")]
+    )
+    env["XDG_CACHE_HOME"] = str(tmp_path / "cache")
+    env["UCCHARAN_OFFLINE"] = "1"
+    env["UCCHARAN_DATA_DIR"] = ""
+    code = (
+        "from chotu_tts.cli.textnorm import text_to_phoneme_ids\n"
+        f"text_to_phoneme_ids('Helló', {str(vocab)!r}, 'af_bella', lang='hu')\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True
+    )
+    assert proc.returncode != 0
+    err = proc.stderr
+    assert "Hungarian (hu)" in err
+    assert str(tmp_path / "cache" / "uccharan") in err
+    assert "hu.ucd" in err
+    assert "python -m uccharan.packs hu" in err
 
 
 def test_hungarian_ipa_symbols_in_vocab(hf_assets):

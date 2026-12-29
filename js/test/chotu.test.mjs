@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  ChotuTTS, ipaToPhonemeIds, isBritishVoice, LANGUAGES, loadVocab, resolveLang, textToPhonemeIds,
+  ChotuTTS, ipaToPhonemeIds, isBritishVoice, LANGUAGES, loadVocab, phonemize, resolveLang, textToPhonemeIds,
 } from "../src/index.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -53,6 +53,32 @@ test("textToPhonemeIds matches Python uccharan fixtures (US and GB)", async () =
   for (const [text, voice, ipa] of FIXTURES) {
     assert.deepEqual(await textToPhonemeIds(text, { voice, vocab }), ipaToPhonemeIds(ipa, vocab), `${voice}: ${text}`);
   }
+});
+
+// Hungarian sentences, numbers, and every letter/digraph, so uccharan produces
+// the full set of Hungarian IPA symbols (same list as the Python test).
+const HUNGARIAN_SAMPLES = [
+  "Árvíztűrő tükörfúrógép.",
+  "Egy hűtőházi hűtött hűtőpultnál ült.",
+  "Jó estét kívánok, ön hogy van?",
+  "A gyűjtőszekrényben több ezer cikkely.",
+  "A kutya csontot ás, a dzsungelben dzsessz szól.",
+  "A nyúl a lyukban ül, a tyúk tojást tojik.",
+  "Ügyes vagy, örülök, hogy eljöttél.",
+  "123, 45%, 2026. január 1.",
+  "a á b c d e é f g h i í j k l m n o ó ö ő p q r s t u ú ü ű v w x y z " +
+  "cs dz dzs gy ly ny sz ty zs",
+];
+
+test("committed vocab fixture covers all Hungarian IPA symbols", async () => {
+  const vocab = await loadVocab({ vocab: readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/vocab.json")) });
+  const parts = [];
+  for (const text of HUNGARIAN_SAMPLES) parts.push(await phonemize(text, { lang: "hu" }));
+  const symbols = new Set(parts.join(""));
+  // Guard against a vacuous pass if uccharan returns nothing usable.
+  for (const ch of ["ø", "ɟ", "ɲ"]) assert.ok(symbols.has(ch), `uccharan hu did not produce ${ch}`);
+  const missing = [...symbols].filter((ch) => !(ch in vocab));
+  assert.deepEqual(missing, [], `vocab fixture is missing Hungarian IPA symbols: ${missing.join("")}`);
 });
 
 test("textToPhonemeIds supports Hungarian (lang: hu)", async () => {
