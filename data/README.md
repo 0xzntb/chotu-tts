@@ -86,6 +86,25 @@ uv run python data/extract_features.py \
 
 Optional flags: `--vocab path/to/vocab.json` (defaults to v0.3 vocab from Hub), `--workers N` (parallel worker processes), `--resume` (skip already-extracted clips), `--compress` (use `np.savez_compressed`; off by default for faster writes), `--limit`.
 
+## Hungarian (CSS10) Fine-Tuning Data
+
+To fine-tune a Hungarian-accented model/voice, use CSS10 Hungarian from
+[`KTH/hungarian-single-speaker-tts`](https://huggingface.co/datasets/KTH/hungarian-single-speaker-tts)
+(CC0-1.0, ~10 h, single speaker). CSS10 has no phoneme alignments; `prepare_css10_hu.py`
+uses faster-whisper word timestamps and spreads each word over its IPA symbols as
+approximate durations.
+
+```bash
+bash scripts/finetune_hungarian.sh
+# or step by step:
+python data/prepare_css10_hu.py --parquet outputs/css10/train-00000.parquet --out-dir outputs/css10_hu --limit 200
+python data/extract_features.py --manifest outputs/css10_hu/manifest.jsonl --out-dir outputs/css10_hu
+```
+
+`prepare_css10_hu.py` needs `faster-whisper`, `pyarrow`, `soundfile`, and `scipy`.
+The manifest rows carry `lang: "hu"`, `voice`, and `spk_id`; `extract_features.py`
+uses the row language for phonemization.
+
 ## Files
 
 | File | Purpose |
@@ -96,6 +115,7 @@ Optional flags: `--vocab path/to/vocab.json` (defaults to v0.3 vocab from Hub), 
 | `align_kokoro_durations.py` | Builds `alignment.jsonl` from Kokoro metadata |
 | `build_manifest.py` | Assembles `manifest.jsonl` |
 | `extract_features.py` | Extracts `.npz` features and writes `manifest_with_feats.jsonl` |
+| `prepare_css10_hu.py` | Downloads/prepares CSS10 Hungarian WAVs, Hungarian phonemes, and approximate durations |
 | `features.py` | 80 Hz acoustic feature extraction helpers |
 | `text.example.csv` | Example 1,000-line text-only CSV |
 

@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   ChotuTTS, ipaToPhonemeIds, isBritishVoice, LANGUAGES, loadVocab, phonemize, resolveLang, textToPhonemeIds,
 } from "../src/index.js";
@@ -87,6 +88,32 @@ test("textToPhonemeIds supports Hungarian (lang: hu)", async () => {
   const ipa = "hˈɛlloː vˈilaːɡ!";
   assert.deepEqual(await textToPhonemeIds("Helló világ!", { lang: "hu", vocab }), ipaToPhonemeIds(ipa, vocab));
   await assert.rejects(textToPhonemeIds("Hello", { lang: "xx", vocab }), /Unsupported language/);
+});
+
+test("missing Hungarian pack gives a clear error naming language and pack path", () => {
+  const indexUrl = pathToFileURL(join(root, "js/src/index.js")).href;
+  const uccharanUrl = pathToFileURL(join(root, "js/node_modules/uccharan/index.js")).href;
+  const code = `
+    import { init } from ${JSON.stringify(uccharanUrl)};
+    import { phonemize } from ${JSON.stringify(indexUrl)};
+    init({ dataBaseUrl: "file:///tmp/chotu-no-pack/" });
+    try {
+      await phonemize("Helló világ!", { lang: "hu" });
+      console.error("NO_ERROR");
+      process.exit(2);
+    } catch (e) {
+      console.log(e.message);
+    }
+  `;
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+    cwd: join(root, "js"),
+    encoding: "utf8",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Hungarian \(hu\)/);
+  assert.match(r.stdout, /Pack path: (?:file:\/\/)?\/tmp\/chotu-no-pack\/hu\.ucd/);
+  assert.match(r.stdout, /data\/hu\.ucd/);
+  assert.match(r.stdout, /offline/i);
 });
 
 test("empty text throws", async () => {

@@ -300,7 +300,11 @@ def main(argv: list[str] | None = None) -> int:
                 )
 
     if init_pred_ck is not None:
-        sd = init_pred_ck.get("model_state_dict") or init_pred_ck.get("predictor_state_dict")
+        sd = (
+            init_pred_ck.get("model_state_dict")
+            or init_pred_ck.get("predictor_state_dict")
+            or init_pred_ck.get("pred_state_dict")
+        )
         if sd is None:
             raise KeyError(f"{args.init_predictor}: no model_state_dict/predictor_state_dict")
         missing, unexpected = predictor.load_state_dict(sd, strict=False)

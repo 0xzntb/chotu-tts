@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
                 "duration_s": row.get("duration_s"),
                 "sample_rate": row.get("sample_rate", 24000),
                 "voice": row.get("voice"),
+                "spk_id": row.get("spk_id"),
+                "lang": row.get("lang"),
                 "phonemes": row.get("phonemes"),
                 "durations": row.get("durations"),
                 "pred_dur": row.get("pred_dur"),
