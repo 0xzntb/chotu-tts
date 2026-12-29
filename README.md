@@ -111,6 +111,25 @@ chotu-tts models
 
 - `--lang` selects the phonemization language: `en` (default; `bf_*`/`bm_*` voices use British G2P) or `hu` (Hungarian). The v0.3 model and voices are English-trained, so Hungarian output has an English-accented voice.
 - If `--out` is omitted, audio plays directly through the system audio backend.
+
+### Offline use (language packs)
+
+`uccharan` keeps some phonemization data outside the wheel, as language packs. Hungarian (`--lang hu`) needs the `hu` word table (`hu.ucd`, about 45 KB). On first use, `uccharan` downloads it into its cache: `~/.cache/uccharan/<uccharan-version>/` (or `$XDG_CACHE_HOME/uccharan/<uccharan-version>/`). The English Kokoro dictionaries are also packs (`kokoro-en-us`, `kokoro-en-gb`), so the same steps apply to a fresh English install.
+
+To pre-download a pack for offline use:
+
+```bash
+# Download into the cache (used automatically)
+python -m uccharan.packs hu
+
+# Or download into a data directory and point uccharan at it
+python -m uccharan.packs --dir /opt/uccharan-data hu
+export UCCHARAN_DATA_DIR=/opt/uccharan-data
+# Later, offline:
+export UCCHARAN_OFFLINE=1
+```
+
+If the pack is missing, `chotu-tts` raises an error that names the language, the cache path, and the command to pre-download it.
 - `--log default` prints end-of-run stats (TTFA, total time, duration, RTF, speed); `--log verbose` logs per chunk.
 
 ## Python API

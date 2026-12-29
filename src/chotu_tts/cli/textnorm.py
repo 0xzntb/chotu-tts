@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
 # Languages accepted by the `lang` argument. "en" follows the voice accent:
 # bf_*/bm_* British voices use en-gb, all other voices use en-us.
 LANGUAGES = ("en", "hu")
+_LANG_NAMES = {"en": "English", "en-us": "English", "en-gb": "English", "hu": "Hungarian"}
 
 
 def is_british_voice(voice: str) -> bool:
@@ -37,9 +39,37 @@ def _get_g2p(lang: str):
         ) from e
 
     def phonemize(text: str) -> str:
-        return uccharan.phonemize(text, lang, profile="kokoro")
+        try:
+            return uccharan.phonemize(text, lang, profile="kokoro")
+        except uccharan.PackError as e:
+            raise RuntimeError(_pack_error_message(lang, e)) from e
 
     return phonemize
+
+
+def _pack_error_message(lang: str, err: Exception) -> str:
+    """Clear offline/pre-download hint for a missing uccharan language pack."""
+    label = _LANG_NAMES.get(lang, lang)
+    pack = lang
+    cache_path = "uccharan's cache directory"
+    try:
+        from uccharan import packs
+
+        m = re.search(r"pack '([^']+)'", str(err))
+        if m:
+            pack = m.group(1)
+        cache_path = str(packs.cache_dir() / f"{pack}.ucd")
+    except Exception:  # pragma: no cover - defensive
+        pass
+    return (
+        f"Could not load the {label} ({lang}) phonemization data: "
+        f"uccharan could not find or download the '{pack}' language pack.\n"
+        f"Cache path: {cache_path}\n"
+        "To pre-download it for offline use, run:\n"
+        f"    python -m uccharan.packs {pack}\n"
+        "or put the pack file in a directory and set UCCHARAN_DATA_DIR to it.\n"
+        f"Original error: {err}"
+    )
 
 
 @lru_cache(maxsize=4)
@@ -53,7 +83,9 @@ def text_to_phoneme_ids(
     """Convert text to Chotu v0.3 phoneme IDs (BOS + phonemes + EOS).
 
     ``lang`` selects the G2P language: "en" (default, follows the voice accent)
-    or "hu" (Hungarian).
+    or "hu" (Hungarian). Hungarian needs uccharan's ``hu`` language pack;
+    if it is missing, a RuntimeError names the language, the cache path, and
+    the command to pre-download it.
     """
     text = " ".join(text.strip().split())
     if not text:
