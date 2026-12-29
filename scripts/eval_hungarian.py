@@ -9,7 +9,7 @@ recognized text, so accent/intelligibility changes can be compared numerically.
 WER/CER are micro-averages: total edit distance / total reference units across
 all sentences. Punctuation and case are ignored before scoring.
 
-Needs: pip install "chotu-tts[onnx,eval]"
+Needs: pip install "chotu-tts[onnx]" faster-whisper
 
 Usage:
     python scripts/eval_hungarian.py
@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         from faster_whisper import WhisperModel
     except Exception as e:
         raise SystemExit(
-            "faster-whisper is required. Install with `pip install chotu-tts[onnx,eval]`."
+            "faster-whisper is required. Install with `pip install faster-whisper` (plus `chotu-tts[onnx]`)."
         ) from e
 
     tts = OnnxBackend(
