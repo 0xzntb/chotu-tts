@@ -26,6 +26,7 @@ Try it right now in the [live browser demo](https://huggingface.co/spaces/KingNi
 - [Install](#install)
 - [CLI Quickstart](#cli-quickstart)
 - [CLI Options](#cli-options)
+- [Supported Languages](#supported-languages)
 - [Python API](#python-api)
 - [Examples](#examples)
 - [Voices (v0.3)](#voices-v03)
@@ -111,6 +112,7 @@ chotu-tts models
 
 - `--lang` selects the phonemization language: `en` (default; `bf_*`/`bm_*` voices use British G2P) or `hu` (Hungarian). The v0.3 model and voices are English-trained, so Hungarian output has an English-accented voice.
 - If `--out` is omitted, audio plays directly through the system audio backend.
+- `--log default` prints end-of-run stats (TTFA, total time, duration, RTF, speed); `--log verbose` logs per chunk.
 
 ### Offline use (language packs)
 
@@ -130,7 +132,15 @@ export UCCHARAN_OFFLINE=1
 ```
 
 If the pack is missing, `chotu-tts` raises an error that names the language, the cache path, and the command to pre-download it.
-- `--log default` prints end-of-run stats (TTFA, total time, duration, RTF, speed); `--log verbose` logs per chunk.
+
+## Supported Languages
+
+| Code | Language | Notes |
+| --- | --- | --- |
+| `en` | English | Default. `bf_*` / `bm_*` voices use British G2P. |
+| `hu` | Hungarian | Use `--lang hu` on the CLI or `lang="hu"` in the Python and JS APIs. |
+
+All v0.3 voices are trained on English speech, so Hungarian output has an English-accented voice. A native Hungarian voice needs a Hungarian-trained model or voices.
 
 ## Python API
 
