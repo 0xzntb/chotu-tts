@@ -35,4 +35,25 @@ English-trained).
 Voices: `af_bella` (default), `af_heart`, `af_nicole`, `am_adam`,
 `am_fenrir`, `am_michael`, `bf_emma`, `bm_lewis`.
 
+## Offline use (language packs)
+
+`uccharan` ships its language packs as `data/<pack>.ucd` inside the npm
+package (for example `data/hu.ucd` for Hungarian, `data/kokoro-en-us.ucd`
+and `data/en-gb.ucd` for English). In Node these files are read from
+`node_modules/uccharan/data/` automatically.
+
+In the browser, `uccharan` fetches `data/<pack>.ucd` next to its module on
+first use. To avoid that network fetch (offline, CSP, or self-hosting), copy
+the pack files from `node_modules/uccharan/data/` into your public data
+directory and point `uccharan` at it before the first phonemize call:
+
+```js
+import { init } from "uccharan";
+
+init({ dataBaseUrl: "/uccharan-data/" }); // contains hu.ucd, kokoro-en-us.ucd, ...
+```
+
+If the pack is missing, `chotu-tts` throws an error that names the language,
+the pack path, and how to serve it locally.
+
 See `examples/node.mjs`. Python package: https://pypi.org/project/chotu-tts/

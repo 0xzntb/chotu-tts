@@ -13,6 +13,7 @@ export const VOICES = [
 export const HF_REPO_ID = "KingNish/Chotu-TTS-v0.3";
 export const SAMPLE_RATE = 24000;
 export const LANGUAGES = ["en", "hu"];
+const LANG_NAMES = { en: "English", "en-us": "English", "en-gb": "English", hu: "Hungarian" };
 
 const CTTS_FILES = { int8: "chotu_v0_3_int8.ctts", fp32: "chotu_v0_3_fp32.ctts" };
 const memCache = new Map();
@@ -89,7 +90,29 @@ export function ipaToPhonemeIds(ipa, vocab) {
 /** Text -> IPA via uccharan (kokoro profile; lang "en" follows the voice accent, "hu" = Hungarian). */
 export async function phonemize(text, opts = {}) {
   const lang = resolveLang(opts.lang, opts.voice ?? "af_bella");
-  return ucPhonemize(text, { lang, profile: "kokoro" });
+  try {
+    return await ucPhonemize(text, { lang, profile: "kokoro" });
+  } catch (err) {
+    throw packError(lang, err);
+  }
+}
+
+/** Rewrite uccharan pack read/fetch failures into a clear offline hint. */
+function packError(lang, err) {
+  const msg = err?.message ?? String(err);
+  if (!/\.ucd|failed to fetch|ENOENT|SHA-256/i.test(msg)) return err;
+  const label = LANG_NAMES[lang] ?? lang;
+  const pathMatch = msg.match(/[^\s'"]+\.ucd/i);
+  const packMatch = msg.match(/([a-z0-9-]+)\.ucd/i);
+  const pack = packMatch ? packMatch[1] : lang;
+  const packPath = pathMatch ? pathMatch[0] : `uccharan data/${pack}.ucd`;
+  return new Error(
+    `Could not load the ${label} (${lang}) phonemization data: uccharan could not read the '${pack}' language pack.\n` +
+      `Pack path: ${packPath}\n` +
+      `For offline use, copy data/${pack}.ucd from the uccharan npm package (node_modules/uccharan/data/) into your app's data directory and call uccharan.init({ dataBaseUrl }) before phonemizing.\n` +
+      `Original error: ${msg}`,
+    { cause: err },
+  );
 }
 
 /** Text -> Chotu phoneme ids, mirroring Python textnorm.text_to_phoneme_ids. */
