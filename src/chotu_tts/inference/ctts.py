@@ -110,7 +110,7 @@ class CttsBackend(Backend):
                     from chotu_tts.cli.textnorm import _get_g2p, _load_vocab
 
                     _load_vocab(vocab_str)
-                    _get_g2p(british)("hello")
+                    _get_g2p("en-gb" if british else "en-us")("hello")
                 except Exception:
                     pass
 
@@ -151,10 +151,10 @@ class CttsBackend(Backend):
         out.frombytes(ctypes.string_at(ptr, n * 4))
         return out
 
-    def _encode_text(self, text: str, voice: str) -> list[int]:
+    def _encode_text(self, text: str, voice: str, lang: str | None = None) -> list[int]:
         from chotu_tts.cli.textnorm import text_to_phoneme_ids
 
-        return text_to_phoneme_ids(text, self.vocab_path, voice)
+        return text_to_phoneme_ids(text, self.vocab_path, voice, lang=lang)
 
     def _ids_ptr(self, ids_arr: array) -> ctypes.POINTER(ctypes.c_int32):
         addr, _ = ids_arr.buffer_info()
@@ -165,7 +165,7 @@ class CttsBackend(Backend):
             self._ensure_voice(voice_path)
         if self._loaded_voice is None:
             raise ValueError("No voice loaded. Pass voice_path=...")
-        ids = self._encode_text(text, voice)
+        ids = self._encode_text(text, voice, kwargs.get("lang"))
         if not ids:
             return array("f")
         arr = array("i", ids)
@@ -192,10 +192,11 @@ class CttsBackend(Backend):
         la = max(0, int(lookahead))
         growth = max(0, int(chunk_growth))
 
+        lang = kwargs.get("lang")
         head_txt, tail_txt = _split_first_phrase(text, max_words=4)
         if tail_txt:
             # First-phrase G2P: drop trailing EOS (0) on head, drop leading BOS (0) on tail later.
-            head_ids = self._encode_text(head_txt, voice)[:-1]
+            head_ids = self._encode_text(head_txt, voice, lang)[:-1]
             arr = array("i", head_ids)
             base_ptr = arr.buffer_info()[0]
             pos = 0
@@ -209,12 +210,12 @@ class CttsBackend(Backend):
             pos += commit0
             chunk += growth
             # Now phonemize tail and append (strip tail BOS so phoneme stream is seamless).
-            tail_ids = self._encode_text(tail_txt, voice)[1:]
+            tail_ids = self._encode_text(tail_txt, voice, lang)[1:]
             arr = array("i", head_ids[pos:] + tail_ids)
             pos = 0
             total = len(arr)
         else:
-            ids = self._encode_text(head_txt, voice)
+            ids = self._encode_text(head_txt, voice, lang)
             if not ids:
                 return
             arr = array("i", ids)

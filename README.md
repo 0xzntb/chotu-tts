@@ -91,6 +91,9 @@ chotu-tts stream "Hello world" --backend onnx
 # Choose a quantized model and voice
 chotu-tts synth "Hello world" --backend onnx --onnx-model int8_all --voice af_heart --out heart.wav
 
+# Hungarian text-to-phoneme (G2P language; the v0.3 model and voices are English-trained)
+chotu-tts synth "Helló világ!" --lang hu --out hello_hu.wav
+
 # PyTorch backend
 chotu-tts synth "Hello world" --backend pt --out hello_pt.wav
 ```
@@ -98,7 +101,7 @@ chotu-tts synth "Hello world" --backend pt --out hello_pt.wav
 ### CLI Options
 
 ```text
-chotu-tts synth  "text" [--voice af_bella] [--model-version v0.3] [--backend auto|onnx|pt]
+chotu-tts synth  "text" [--voice af_bella] [--lang en|hu] [--model-version v0.3] [--backend auto|onnx|pt]
                         [--onnx-model fp32|int8_mm|int8_all] [--out out.wav]
                         [--device auto|cpu|cuda|mps] [--threads N] [--log quiet|default|verbose]
 chotu-tts stream "text" [same options]
@@ -106,12 +109,13 @@ chotu-tts voices
 chotu-tts models
 ```
 
+- `--lang` selects the phonemization language: `en` (default; `bf_*`/`bm_*` voices use British G2P) or `hu` (Hungarian). The v0.3 model and voices are English-trained, so Hungarian output has an English-accented voice.
 - If `--out` is omitted, audio plays directly through the system audio backend.
 - `--log default` prints end-of-run stats (TTFA, total time, duration, RTF, speed); `--log verbose` logs per chunk.
 
 ## Python API
 
-All backends return **24 kHz mono float32** waveforms in `[-1, 1]`. The `voice` name selects the G2P accent (`bf_*` / `bm_*` are British); the timbre comes from the voice vector at `voice_path`.
+All backends return **24 kHz mono float32** waveforms in `[-1, 1]`. The `voice` name selects the G2P accent (`bf_*` / `bm_*` are British); the timbre comes from the voice vector at `voice_path`. Pass `lang="hu"` to `synthesize` / `stream` for Hungarian text-to-phoneme (default `lang="en"`).
 
 ### ONNX (batch)
 

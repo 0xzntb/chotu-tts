@@ -11,6 +11,7 @@ from typing import Iterable, Iterator
 from . import __version__
 from .audio import play_audio, save_wav
 from .config import CTTS_FILES, DEFAULT_PT_FILE, DEFAULT_VOICE, ONNX_FILES, SAMPLE_RATE, VERSION, VOICES
+from .textnorm import LANGUAGES
 from .hub import (
     get_ctts_model_path,
     get_ctts_voice_path,
@@ -138,6 +139,12 @@ def _build_parser() -> argparse.ArgumentParser:
     def add_common(sp: argparse.ArgumentParser) -> None:
         sp.add_argument("text", help="Text to synthesize")
         sp.add_argument("--voice", default=DEFAULT_VOICE, help=f"Voice name (default: {DEFAULT_VOICE})")
+        sp.add_argument(
+            "--lang",
+            choices=list(LANGUAGES),
+            default="en",
+            help="Text language for phonemization: en (English, follows voice accent) | hu (Hungarian, default: en)",
+        )
         sp.add_argument("--model-version", default="v0.3", help="Model version (default: v0.3, hardcoded)")
         sp.add_argument("--backend", choices=["auto", "ctts", "onnx", "pt"], default="auto")
         sp.add_argument("--ctts-model", choices=sorted(CTTS_FILES), default="int8", help="CTTS build to use")
@@ -358,14 +365,14 @@ def main(argv: list[str] | None = None) -> int:
     if backend_name != "ctts":
         from .textnorm import text_to_phoneme_ids
 
-        text_to_phoneme_ids(args.text, get_vocab_path(), args.voice)
+        text_to_phoneme_ids(args.text, get_vocab_path(), args.voice, lang=args.lang)
 
     stats = RunStats(mode=args.log, sample_rate=getattr(backend, "sample_rate", SAMPLE_RATE), label=args.command)
     use_thread = args.out is None
 
     if args.command == "synth":
         def _synth() -> Iterator:
-            yield backend.synthesize(args.text, args.voice, voice_path=str(voice_path))
+            yield backend.synthesize(args.text, args.voice, voice_path=str(voice_path), lang=args.lang)
 
         out_chunks = list(stats.wrap(_synth(), threaded=use_thread))
         stats.report()
@@ -373,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "stream":
-        chunks = backend.stream(args.text, args.voice, voice_path=str(voice_path))
+        chunks = backend.stream(args.text, args.voice, voice_path=str(voice_path), lang=args.lang)
         measured = stats.wrap(chunks, threaded=use_thread)
         try:
             _stream_chunks(measured, args.out, stats.sample_rate)

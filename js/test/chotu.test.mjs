@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  ChotuTTS, ipaToPhonemeIds, isBritishVoice, loadVocab, textToPhonemeIds,
+  ChotuTTS, ipaToPhonemeIds, isBritishVoice, LANGUAGES, loadVocab, resolveLang, textToPhonemeIds,
 } from "../src/index.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -29,6 +29,18 @@ test("isBritishVoice", () => {
   assert.equal(isBritishVoice("af_bella"), false);
 });
 
+test("resolveLang", () => {
+  assert.deepEqual([...LANGUAGES], ["en", "hu"]);
+  assert.equal(resolveLang(undefined, "af_bella"), "en-us");
+  assert.equal(resolveLang(null, "bf_emma"), "en-gb");
+  assert.equal(resolveLang("en", "bf_emma"), "en-gb");
+  assert.equal(resolveLang("en", "af_bella"), "en-us");
+  assert.equal(resolveLang("en-gb", "af_bella"), "en-gb");
+  assert.equal(resolveLang("hu", "af_bella"), "hu");
+  assert.equal(resolveLang("hu", "bf_emma"), "hu");
+  assert.throws(() => resolveLang("xx", "af_bella"), /Unsupported language/);
+});
+
 test("ipaToPhonemeIds adds BOS/EOS and skips unknown chars", () => {
   assert.deepEqual(ipaToPhonemeIds("ab?", { a: 3, b: 4 }), [0, 3, 4, 0]);
   assert.throws(() => ipaToPhonemeIds("???", {}), /No phonemes/);
@@ -41,6 +53,14 @@ test("textToPhonemeIds matches Python uccharan fixtures (US and GB)", async () =
   for (const [text, voice, ipa] of FIXTURES) {
     assert.deepEqual(await textToPhonemeIds(text, { voice, vocab }), ipaToPhonemeIds(ipa, vocab), `${voice}: ${text}`);
   }
+});
+
+test("textToPhonemeIds supports Hungarian (lang: hu)", async () => {
+  const vocab = await loadVocab({ vocab: readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/vocab.json")) });
+  // Expected IPA is uccharan (kokoro profile, hu) output, same in Python and npm.
+  const ipa = "hˈɛlloː vˈilaːɡ!";
+  assert.deepEqual(await textToPhonemeIds("Helló világ!", { lang: "hu", vocab }), ipaToPhonemeIds(ipa, vocab));
+  await assert.rejects(textToPhonemeIds("Hello", { lang: "xx", vocab }), /Unsupported language/);
 });
 
 test("empty text throws", async () => {

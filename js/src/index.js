@@ -12,12 +12,21 @@ export const VOICES = [
 ];
 export const HF_REPO_ID = "KingNish/Chotu-TTS-v0.3";
 export const SAMPLE_RATE = 24000;
+export const LANGUAGES = ["en", "hu"];
 
 const CTTS_FILES = { int8: "chotu_v0_3_int8.ctts", fp32: "chotu_v0_3_fp32.ctts" };
 const memCache = new Map();
 
 export function isBritishVoice(voice) {
   return String(voice).startsWith("bf_") || String(voice).startsWith("bm_");
+}
+
+/** Map the public lang option to a uccharan language code ("en" follows the voice accent). */
+export function resolveLang(lang, voice = "af_bella") {
+  const code = lang === undefined || lang === null ? null : String(lang).trim().toLowerCase();
+  if (code === null || code === "en") return isBritishVoice(voice) ? "en-gb" : "en-us";
+  if (code === "en-us" || code === "en-gb" || code === "hu") return code;
+  throw new Error(`Unsupported language: ${lang}. Supported: ${LANGUAGES.join(", ")}`);
 }
 
 const toU8 = (v) =>
@@ -73,13 +82,13 @@ export function ipaToPhonemeIds(ipa, vocab) {
   const ids = [0];
   for (const ch of String(ipa)) if (ch in vocab) ids.push(Number(vocab[ch]));
   ids.push(0);
-  if (ids.length <= 2) throw new Error("No phonemes were produced for the input. Check the text/IPA (English expected for v0.3).");
+  if (ids.length <= 2) throw new Error("No phonemes were produced for the input. Check the text/IPA (supported: en, hu).");
   return ids;
 }
 
-/** Text -> IPA via uccharan (kokoro profile; British bf_/bm_ voices use en-gb). */
+/** Text -> IPA via uccharan (kokoro profile; lang "en" follows the voice accent, "hu" = Hungarian). */
 export async function phonemize(text, opts = {}) {
-  const lang = opts.lang ?? (isBritishVoice(opts.voice ?? "af_bella") ? "en-gb" : "en-us");
+  const lang = resolveLang(opts.lang, opts.voice ?? "af_bella");
   return ucPhonemize(text, { lang, profile: "kokoro" });
 }
 
@@ -205,7 +214,7 @@ export class ChotuTTS {
   async *stream(text, opts = {}) {
     await this._ensureVoice(opts);
     const voice = opts.voice ?? this.voice;
-    const base = { voice, vocab: this.vocab };
+    const base = { voice, vocab: this.vocab, lang: opts.lang };
     const state = newStreamState(opts);
     this.engine.streamInit();
     const [headTxt, tailTxt] = splitFirstPhrase(text);

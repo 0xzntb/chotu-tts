@@ -50,7 +50,7 @@ class TorchBackend(Backend):
     # -- helpers -----------------------------------------------------------
     def _prepare(self, text: str, voice: str, kwargs: dict) -> tuple[list[int], torch.Tensor]:
         voice_path = kwargs.get("voice_path") or get_voice_path(voice)
-        ids = text_to_phoneme_ids(text, self.vocab_path, voice)
+        ids = text_to_phoneme_ids(text, self.vocab_path, voice, lang=kwargs.get("lang"))
         voice_vec = torch.from_numpy(load_voice(voice_path, dim=self.voice_dim)).to(
             self.device, dtype=torch.float32
         )

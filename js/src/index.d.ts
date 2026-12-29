@@ -1,8 +1,10 @@
 export const VOICES: readonly string[];
 export const HF_REPO_ID: string;
 export const SAMPLE_RATE: number;
+export const LANGUAGES: readonly string[];
 
 export function isBritishVoice(voice: string): boolean;
+export function resolveLang(lang: string | undefined | null, voice?: string): string;
 export function fetchFile(filename: string, opts?: HubOptions): Promise<Uint8Array>;
 export function loadVocab(opts?: HubOptions & { vocab?: unknown }): Promise<Record<string, number>>;
 export function ipaToPhonemeIds(ipa: string, vocab: Record<string, number>): number[];
