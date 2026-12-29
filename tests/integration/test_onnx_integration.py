@@ -48,3 +48,29 @@ def test_onnx_pt_duration_parity(tmp_path):
 
     da, db = duration(a), duration(b)
     assert abs(da - db) / max(da, db) < 0.25
+
+
+@pytest.mark.integration
+def test_onnx_hungarian_not_silent(tmp_path, hf_assets):
+    pytest.importorskip("onnxruntime")
+    import wave
+
+    import numpy as np
+
+    out = tmp_path / "hungarian.wav"
+    assert (
+        main([
+            "synth", "Helló világ!", "--lang", "hu", "--backend", "onnx",
+            "--voice", "af_bella", "--out", str(out),
+        ])
+        == 0
+    )
+    assert out.stat().st_size > 1000
+
+    with wave.open(str(out), "rb") as wf:
+        assert wf.getnchannels() == 1
+        assert wf.getframerate() == 24000
+        pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16)
+    assert pcm.size > 0
+    peak = float(np.abs(pcm.astype(np.float32)).max()) / 32768.0
+    assert peak > 0.01, f"waveform is silent: peak={peak}"
