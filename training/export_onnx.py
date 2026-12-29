@@ -617,7 +617,7 @@ def _load_checkpoint(ck_path: Path) -> tuple[ChotuV03Predictor, ChotuV03Vocoder,
     ck = torch.load(ck_path, map_location="cpu", weights_only=False)
     pred_cfg = ck.get("predictor_config") or ck.get("model_config") or {}
     voc_cfg = ck.get("vocoder_config") or {}
-    pred_sd = ck.get("pred_state_dict") or ck.get("model_state_dict")
+    pred_sd = ck.get("pred_state_dict") or ck.get("model_state_dict") or ck.get("predictor_state_dict")
     voc_sd = ck.get("vocoder_state_dict")
     if pred_sd is None or voc_sd is None:
         raise KeyError(f"{ck_path}: expected predictor + vocoder state dicts")

@@ -113,7 +113,7 @@ def _extract_one(task: tuple[int, dict, bool, float | None, float | None]) -> tu
     assert _WORKER_VOCAB is not None and _WORKER_FEATS_DIR is not None
     clip_id = row.get("id", "clip")
     voice = row.get("voice") or "af_bella"
-    spk_id = VOICES.index(voice) if voice in VOICES else 0
+    spk_id = int(row["spk_id"]) if row.get("spk_id") is not None else (VOICES.index(voice) if voice in VOICES else 0)
     final_path = _WORKER_FEATS_DIR / f"{clip_id}.npz"
     raw_path = _WORKER_FEATS_DIR / f"{clip_id}.raw.npz"
 
@@ -138,7 +138,10 @@ def _extract_one(task: tuple[int, dict, bool, float | None, float | None]) -> tu
         rec["n_frames"] = t80
         return idx, rec, le
 
-    ids = np.asarray(text_to_phoneme_ids(row["text"], _WORKER_VOCAB, voice), dtype=np.int64)
+    ids = np.asarray(
+        text_to_phoneme_ids(row["text"], _WORKER_VOCAB, voice, lang=row.get("lang")),
+        dtype=np.int64,
+    )
     wav = _read_wav(row["audio_path"])
     t80 = n_frames_80hz(len(wav))
     durs = _durations_to_frames(row, t80, len(ids))

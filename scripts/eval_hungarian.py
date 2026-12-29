@@ -96,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Hungarian TTS round-trip quality check")
     ap.add_argument("--voice", default="af_heart")
     ap.add_argument("--onnx-model", choices=sorted(ONNX_FILES), default="int8_mm")
+    ap.add_argument("--onnx-path", default=None, help="Local .onnx model path (overrides --onnx-model)")
+    ap.add_argument("--voice-path", default=None, help="Local voice .bin path (overrides --voice lookup)")
     ap.add_argument("--asr-model", default="small", help="faster-whisper model name or path (default: small)")
     ap.add_argument("--out-dir", default=None, help="Save the Hungarian WAV files here")
     ap.add_argument("--json", default=None, help="Write the full results as JSON to this path")
@@ -108,11 +110,10 @@ def main(argv: list[str] | None = None) -> int:
             "faster-whisper is required. Install with `pip install faster-whisper` (plus `chotu-tts[onnx]`)."
         ) from e
 
-    tts = OnnxBackend(
-        model_path=get_onnx_model_path(args.onnx_model),
-        vocab_path=get_vocab_path(),
-    )
-    voice_path = get_voice_path(args.voice)
+    model_path = args.onnx_path or get_onnx_model_path(args.onnx_model)
+    model_label = args.onnx_path or args.onnx_model
+    tts = OnnxBackend(model_path=model_path, vocab_path=get_vocab_path())
+    voice_path = args.voice_path or get_voice_path(args.voice)
     out_dir = Path(args.out_dir) if args.out_dir else None
     if out_dir:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -170,12 +171,12 @@ def main(argv: list[str] | None = None) -> int:
         f"\nSummary: {len(SENTENCES)} sentences | audio={total_audio:.2f}s | "
         f"WER={wer_all * 100:.1f}% | CER={cer_all * 100:.1f}% | "
         f"exact={exact}/{len(SENTENCES)} ({exact_rate * 100:.0f}%) | "
-        f"model={args.onnx_model} voice={args.voice} asr={args.asr_model}"
+        f"model={model_label} voice={args.voice} asr={args.asr_model}"
     )
 
     if args.json:
         report = {
-            "onnx_model": args.onnx_model,
+            "onnx_model": model_label,
             "voice": args.voice,
             "asr_model": args.asr_model,
             "wer": round(wer_all, 4),
