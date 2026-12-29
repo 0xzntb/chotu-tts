@@ -1,36 +1,68 @@
-# Hungarian support: follow-up ideas
+# Hungarian support: status and follow-up ideas
 
-Ranked by value. None of these are started yet.
+Hungarian text-to-phoneme works in Python and JS through `--lang hu` / `lang: "hu"`.
+The released v0.3 model and voices are still English-trained.
+This file lists what is done, what is started, and what is open. Open items are ranked by value.
 
-1. **Ship Hungarian-trained voices and a Hungarian model.**
-   Reason: This is the main quality gap. The current model is trained on English only, so Hungarian output has an English accent and weak Hungarian sounds. Train a small Hungarian model or fine-tune the predictor and vocoder on open Hungarian speech (for example Piper `hu_HU` voices or Common Voice Hungarian). Add new Hungarian voices to `config.py`, `index.js`, and the Hugging Face repo.
+## Done
 
-2. **Build a Hungarian quality check.**
-   Reason: You cannot tell if any change helps without a score. Use a fixed set of Hungarian sentences. Run the output through a speech recognizer and compare the text back to the input. Add a small human listening score for accent and clarity. This is cheap and guides every later step.
+1. **Hungarian text-to-phoneme (G2P).**
+   `--lang` (CLI) and `lang` (Python API, JS API) select the phonemization language. The default is `en`, which follows the voice accent. `hu` uses uccharan's Hungarian word table. `README.md` and `js/README.md` document this, and `examples/hungarian.py` shows it.
 
-3. **Check which Hungarian phonemes the model actually learned.**
-   Reason: All Hungarian symbols exist in `vocab.json`, but the model only saw symbols used in English training text. Sounds like `ø`, `ɟ`, `ɲ`, `ʧ`, `ʤ`, and long vowels may be weak. Count symbol use in the training transcripts. For weak symbols, add Hungarian training data or map them to close English sounds. Also check whether secondary stress marks (`ˌ`) help, since Hungarian stress is mostly on the first syllable.
+2. **Test against the pinned `uccharan` version.**
+   `scripts/check_pinned_uccharan.sh` runs the Hungarian tests in a temporary venv with the locked Python version and with the npm version. It also checks that the committed JS test vocab (`js/test/fixtures/vocab.json`) still holds every Hungarian IPA symbol, because that file is a separate copy.
 
-4. **Add Hungarian support to the data and training pipeline.**
-   Reason: The repo's value is that others can train their own models. Let data prep, feature extraction, and training scripts accept Hungarian text and phonemes. Document a short Hungarian recipe. This lets the community train voices without touching code.
+3. **Clear error for a missing Hungarian word table.**
+   Python and JS now name the language, give the pack file and its path, and say how to fix it. Python suggests `python -m uccharan.packs hu`. JS suggests copying `data/hu.ucd` from the npm package and calling `uccharan.init({ dataBaseUrl })`. Both READMEs have an offline section.
 
-5. **Add a pronunciation override list for Hungarian names and loanwords.**
-   Reason: `uccharan` uses a word table of about 2.4k words and still makes errors on names and foreign words. A simple file of word-to-IPA entries, shared by Python and JS, fixes those errors without retraining. The JS API already has `synthesizePhonemes`; this makes it usable from text.
+4. **Supported-languages docs.**
+   The README has a contents entry and a section that lists `en` and `hu`. It says that the v0.3 model and voices are English-trained. `examples/README.md` lists `hungarian.py`.
 
-6. **Test Hungarian against the pinned `uccharan` version in CI.**
-   Reason: `pyproject.toml` and `uv.lock` use `uccharan` 1.2.2, but the test venv installed 1.4.2. Both gave the same Hungarian IPA, but a future package change could break the `hu` word table. Run the Hungarian tests on the locked versions in Python and npm. Also check that the JS test vocab copy still contains all Hungarian symbols, because it is a separate committed file.
+5. **Hungarian smoke test.**
+   `tests/integration/test_onnx_integration.py` has `test_onnx_hungarian_not_silent`, marked `integration`. It synthesizes `Helló világ!` with the ONNX backend and checks that the WAV is mono 24 kHz and not silent.
 
-7. **Handle the first-use Hungarian word-table download.**
-   Reason: The first `lang="hu"` call downloads the Hungarian word table from the internet. Without network access, it fails with a package-level error. Add a clear message that names the language and the cache path. Optionally document how to pre-download the table or load it from a local path.
+6. **Data and training pipeline accept Hungarian.**
+   `data/prepare_css10_hu.py` turns the CSS10 Hungarian dataset (`KTH/hungarian-single-speaker-tts`, CC0, about 10 h, one speaker) into 24 kHz WAVs, Hungarian phoneme ids, and approximate durations. `data/extract_features.py` and `data/build_manifest.py` take `lang` and `spk_id` from each row. `training/train_vocoder.py` and `training/export_onnx.py` load the released `predictor_state_dict` key. `data/README.md` has a Hungarian fine-tune section.
 
-8. **Split long text at punctuation, not only at 4 words.**
-   Reason: Streaming splits the text after 4 words, and does not look at commas or sentence ends. Hungarian words are often long, so chunk length varies a lot. Splitting at clause boundaries can improve both the first-chunk delay and the prosody.
+7. **Fine-tune helper.**
+   `scripts/finetune_hungarian.sh` downloads one parquet shard, prepares data, extracts features, and runs stage-3 fine-tuning from the released v0.3 checkpoint. Every step is env-overridable (`LIMIT`, `STEPS`, `RESUME`, and others).
 
-9. **Add a Hungarian smoke test to CI.**
-   Reason: The current Hungarian synthesis run is manual (`examples/hungarian.py`). A marked integration test that synthesizes one short Hungarian sentence and checks that the WAV is not silent would catch model, vocab, or download breaks.
+8. **Quality check script.**
+   `scripts/eval_hungarian.py` synthesizes 10 fixed Hungarian sentences and transcribes them with faster-whisper. It reports micro WER, CER, and audio length. `--onnx-path` and `--voice-path` compare local checkpoints.
 
-10. **Add a supported-languages section and more Hungarian examples.**
-    Reason: Discoverability is low now. Users only learn about `hu` from the CLI help and a small README note. A short table of supported languages, with the English-only voice caveat, sets the right expectation.
+## Started, not finished
 
-11. **Add automatic language detection or voice-name language defaults.**
-    Reason: This is convenient, but an explicit `lang` option was chosen on purpose. A wrong guess makes bad audio silently. Keep this last unless users ask for it.
+1. **Fine-tuned Hungarian model and voice.**
+   A first run used 200 clips (about 27 min of audio) and 3,000 steps on CPU. Scores from `scripts/eval_hungarian.py` on the 10 test sentences:
+
+   | Model | WER | CER | Audio |
+   | --- | --- | --- | --- |
+   | Released v0.3 (English) | 106.2% | 43.5% | 35.66 s |
+   | Fine-tuned, 600 steps | 112.5% | 74.2% | 19.44 s |
+   | Fine-tuned, 3,000 steps | 107.8% | 75.5% | 25.75 s |
+
+   The fine-tuned model is not more intelligible yet, and it speaks faster. This run is a pipeline proof, not a release. Next steps:
+   - Use more of the dataset (all 7 shards).
+   - Improve the duration alignment; the current durations come from faster-whisper word timestamps and are rough.
+   - Lower the learning rate or freeze more of the model.
+   - Check the ONNX int8 export again after each run.
+
+2. **Human listening score.**
+   The script gives a numeric score only. Nobody has listened to the Hungarian output yet. Add a short 1–5 score for accent and clarity to each run.
+
+3. **Which Hungarian phonemes did the model learn?**
+   Every Hungarian symbol is in `vocab.json` and covered by tests, but the model saw mostly English training text. Sounds like `ø`, `ɟ`, `ɲ`, `ʧ`, `ʤ`, and the long vowels need a listen check and a count of symbol use in the Hungarian training transcripts. Also test whether secondary stress marks (`ˌ`) help.
+
+4. **Publish a Hungarian model and voice.**
+   The fine-tuned files are local (`outputs/export/hu_3k/`). To ship them, add Hungarian voices to `config.py` and `index.js`, and upload the model and voice to a Hugging Face repo. Keep the English v0.3 repo unchanged.
+
+## Not started
+
+1. **Pronunciation override list for names and loanwords.**
+   Reason: uccharan's word table has about 2.4k words and still fails on many names and foreign words. A shared word-to-IPA file, used by Python and JS, fixes these without retraining. The JS API already has `synthesizePhonemes`; a text-level override makes it usable from text.
+
+2. **Split long text at punctuation, not only at 4 words.**
+   Reason: streaming splits after 4 words and ignores commas and sentence ends. Hungarian words are long, so chunk length varies. Splitting at clause boundaries can improve both the first-chunk delay and the prosody.
+
+3. **Automatic language detection or voice-name language defaults.**
+   Reason: this is convenient, but an explicit `lang` option was chosen on purpose. A wrong guess makes bad audio without a warning. Keep this last unless users ask for it.
