@@ -143,7 +143,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "--lang",
             choices=list(LANGUAGES),
             default="en",
-            help="Text language for phonemization: en (English, follows voice accent) | hu (Hungarian, default: en)",
+            help="Text language for phonemization: en (English, follows voice accent) | hu (Hungarian, phonemization only; v0.3 speech is English-trained, default: en)",
         )
         sp.add_argument("--model-version", default="v0.3", help="Model version (default: v0.3, hardcoded)")
         sp.add_argument("--backend", choices=["auto", "ctts", "onnx", "pt"], default="auto")

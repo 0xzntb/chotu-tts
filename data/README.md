@@ -88,7 +88,9 @@ Optional flags: `--vocab path/to/vocab.json` (defaults to v0.3 vocab from Hub), 
 
 ## Hungarian (CSS10) Fine-Tuning Data
 
-To fine-tune a Hungarian-accented model/voice, use CSS10 Hungarian from
+> **Status:** Hungarian support is text-to-phoneme only. Fine-tune runs on this data collapsed (see [`HUNGARIAN_FOLLOWUPS.md`](../HUNGARIAN_FOLLOWUPS.md)), and no Hungarian model or voice is released. This pipeline is experimental.
+
+To try a Hungarian-accented model/voice, use CSS10 Hungarian from
 [`KTH/hungarian-single-speaker-tts`](https://huggingface.co/datasets/KTH/hungarian-single-speaker-tts)
 (CC0-1.0, ~10 h, single speaker). CSS10 has no phoneme alignments; `prepare_css10_hu.py`
 uses faster-whisper word timestamps and spreads each word over its IPA symbols as

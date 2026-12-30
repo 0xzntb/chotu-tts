@@ -92,9 +92,6 @@ chotu-tts stream "Hello world" --backend onnx
 # Choose a quantized model and voice
 chotu-tts synth "Hello world" --backend onnx --onnx-model int8_all --voice af_heart --out heart.wav
 
-# Hungarian text-to-phoneme (G2P language; the v0.3 model and voices are English-trained)
-chotu-tts synth "Helló világ!" --lang hu --out hello_hu.wav
-
 # PyTorch backend
 chotu-tts synth "Hello world" --backend pt --out hello_pt.wav
 ```
@@ -110,7 +107,7 @@ chotu-tts voices
 chotu-tts models
 ```
 
-- `--lang` selects the phonemization language: `en` (default; `bf_*`/`bm_*` voices use British G2P) or `hu` (Hungarian). The v0.3 model and voices are English-trained, so Hungarian output has an English-accented voice.
+- `--lang` selects the phonemization language: `en` (default; `bf_*`/`bm_*` voices use British G2P) or `hu` (Hungarian text-to-phoneme only). The v0.3 model and voices are English-trained, so `--lang hu` speech is not intelligible Hungarian yet. See [Supported Languages](#supported-languages).
 - If `--out` is omitted, audio plays directly through the system audio backend.
 - `--log default` prints end-of-run stats (TTFA, total time, duration, RTF, speed); `--log verbose` logs per chunk.
 
@@ -138,13 +135,20 @@ If the pack is missing, `chotu-tts` raises an error that names the language, the
 | Code | Language | Notes |
 | --- | --- | --- |
 | `en` | English | Default. `bf_*` / `bm_*` voices use British G2P. |
-| `hu` | Hungarian | Use `--lang hu` on the CLI or `lang="hu"` in the Python and JS APIs. |
+| `hu` | Hungarian | Text-to-phoneme only. Use `--lang hu` on the CLI or `lang="hu"` in the Python and JS APIs. |
 
-All v0.3 voices are trained on English speech, so Hungarian output has an English-accented voice. A native Hungarian voice needs a Hungarian-trained model or voices.
+Hungarian speech is not supported yet. All v0.3 voices are trained on English speech, and fine-tune runs on Hungarian data did not produce intelligible speech (see [`HUNGARIAN_FOLLOWUPS.md`](HUNGARIAN_FOLLOWUPS.md)). The v0.3 model with `--lang hu` sounds wrong; do not use it for Hungarian speech. Hungarian text-to-phoneme works in Python and JS and is useful for phoneme output and custom pronunciations:
+
+```python
+from chotu_tts import get_vocab_path
+from chotu_tts.cli.textnorm import text_to_phoneme_ids
+
+ids = text_to_phoneme_ids("Helló világ!", get_vocab_path(), "af_heart", lang="hu")
+```
 
 ## Python API
 
-All backends return **24 kHz mono float32** waveforms in `[-1, 1]`. The `voice` name selects the G2P accent (`bf_*` / `bm_*` are British); the timbre comes from the voice vector at `voice_path`. Pass `lang="hu"` to `synthesize` / `stream` for Hungarian text-to-phoneme (default `lang="en"`).
+All backends return **24 kHz mono float32** waveforms in `[-1, 1]`. The `voice` name selects the G2P accent (`bf_*` / `bm_*` are British); the timbre comes from the voice vector at `voice_path`. `lang` defaults to `en`. `lang="hu"` selects Hungarian text-to-phoneme; the v0.3 model still uses an English-trained voice, so Hungarian speech is not intelligible yet.
 
 ### ONNX (batch)
 
@@ -225,6 +229,7 @@ Token-level duplex (LLM tokens in, audio chunks out) needs the raw ONNX graph; s
 | [`examples/streaming.py`](examples/streaming.py) | Stream chunks to the speakers (WAV fallback) |
 | [`examples/blend_voices.py`](examples/blend_voices.py) | Blend two voices and synthesize |
 | [`examples/llm_duplex.py`](examples/llm_duplex.py) | Sentence-level LLM-to-audio streaming |
+| [`examples/hungarian.py`](examples/hungarian.py) | Convert Hungarian text to phoneme IDs (text-to-phoneme only) |
 | [`examples/train_from_scratch.ipynb`](examples/train_from_scratch.ipynb) | Train v0.3 from scratch (Colab GPU or local CPU) |
 
 ## Voices (v0.3)
