@@ -1,7 +1,8 @@
 # Hungarian support: status and follow-up ideas
 
-Hungarian text-to-phoneme works in Python and JS through `--lang hu` / `lang: "hu"`.
-The released v0.3 model and voices are still English-trained.
+Hungarian support is **text-to-phoneme only** for now. Hungarian text-to-phoneme works in Python and JS through `--lang hu` / `lang: "hu"`.
+The released v0.3 model and voices are English-trained, so `--lang hu` speech is not intelligible Hungarian.
+Two fine-tune attempts on Hungarian data collapsed (see "Hungarian model and voice" below), so no Hungarian model or voice ships.
 This file lists what is done, what is started, and what is open. Open items are ranked by value.
 
 ## Done
@@ -32,20 +33,22 @@ This file lists what is done, what is started, and what is open. Open items are 
 
 ## Started, not finished
 
-1. **Fine-tuned Hungarian model and voice.**
-   A first run used 200 clips (about 27 min of audio) and 3,000 steps on CPU. Scores from `scripts/eval_hungarian.py` on the 10 test sentences:
+1. **Hungarian model and voice (blocked; not shipped).**
+   Both fine-tune attempts collapsed. Scores from `scripts/eval_hungarian.py` on the 10 test sentences:
 
    | Model | WER | CER | Audio |
    | --- | --- | --- | --- |
    | Released v0.3 (English) | 106.2% | 43.5% | 35.66 s |
-   | Fine-tuned, 600 steps | 112.5% | 74.2% | 19.44 s |
-   | Fine-tuned, 3,000 steps | 107.8% | 75.5% | 25.75 s |
+   | GAN fine-tune, 200 clips, 3,000 steps | 120.3% | 90.1% | — |
+   | Supervised predictor fine-tune, 645 clips, 5,000 steps | 103.1% | 83.9% | — |
 
-   The fine-tuned model is not more intelligible yet, and it speaks faster. This run is a pipeline proof, not a release. Next steps:
-   - Use more of the dataset (all 7 shards).
-   - Improve the duration alignment; the current durations come from faster-whisper word timestamps and are rough.
-   - Lower the learning rate or freeze more of the model.
-   - Check the ONNX int8 export again after each run.
+   The released English model is still the best result, and it is not intelligible Hungarian. The fine-tuned models are worse. The local artifacts (`outputs/export/hu_3k/`, `outputs/export/hu_pred/`) are not shipped and should not be released.
+   Decision: keep Hungarian as text-to-phoneme only until a usable model exists.
+   If this work restarts, try:
+   - Use the full CSS10 Hungarian dataset (all 7 shards, about 10 h).
+   - Improve duration alignment; the current durations come from faster-whisper word timestamps and are rough.
+   - Try a different base model or train from scratch on Hungarian, rather than adapting the tiny English v0.3 model.
+   - Check the ONNX int8 export and the ASR score after each run.
 
 2. **Human listening score.**
    The script gives a numeric score only. Nobody has listened to the Hungarian output yet. Add a short 1–5 score for accent and clarity to each run.
@@ -54,7 +57,7 @@ This file lists what is done, what is started, and what is open. Open items are 
    Every Hungarian symbol is in `vocab.json` and covered by tests, but the model saw mostly English training text. Sounds like `ø`, `ɟ`, `ɲ`, `ʧ`, `ʤ`, and the long vowels need a listen check and a count of symbol use in the Hungarian training transcripts. Also test whether secondary stress marks (`ˌ`) help.
 
 4. **Publish a Hungarian model and voice.**
-   The fine-tuned files are local (`outputs/export/hu_3k/`). To ship them, add Hungarian voices to `config.py` and `index.js`, and upload the model and voice to a Hugging Face repo. Keep the English v0.3 repo unchanged.
+   Not possible with the current checkpoints; the fine-tuned files collapsed and must not be shipped. When a usable Hungarian model exists, add Hungarian voices to `config.py` and `index.js`, and upload the model and voice to a Hugging Face repo. Keep the English v0.3 repo unchanged.
 
 ## Not started
 

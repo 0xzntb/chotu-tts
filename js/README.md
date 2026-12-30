@@ -30,8 +30,8 @@ tts.synthesizeIds([0, 12, 30, 0]);     // or raw Chotu phoneme ids
 Options: `model: "int8" | "fp32"`, `modelBytes` / `voiceBytes` / `vocab`
 overrides (offline use), `repoId` / `revision` for alternate HF repos,
 `lang: "en" | "hu"` for the G2P language (`en` is the default and follows
-the voice accent; `hu` is Hungarian — the v0.3 model and voices are
-English-trained).
+the voice accent; `hu` is Hungarian text-to-phoneme only — the v0.3 model
+and voices are English-trained, so Hungarian speech is not intelligible yet).
 Voices: `af_bella` (default), `af_heart`, `af_nicole`, `am_adam`,
 `am_fenrir`, `am_michael`, `bf_emma`, `bm_lewis`.
 

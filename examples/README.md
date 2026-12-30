@@ -14,7 +14,7 @@ Run from the repo root after `uv pip install -e ".[onnx]"`:
 | [`streaming.py`](streaming.py) | Stream chunks to the speakers (WAV fallback) |
 | [`blend_voices.py`](blend_voices.py) | Blend two voices and synthesize |
 | [`llm_duplex.py`](llm_duplex.py) | Sentence-level LLM-to-audio streaming |
-| [`hungarian.py`](hungarian.py) | Synthesize a Hungarian sentence (`lang="hu"`) to `hungarian.wav` |
+| [`hungarian.py`](hungarian.py) | Convert Hungarian text to phoneme IDs (`lang="hu"`, phonemization only) |
 
 ```bash
 python examples/quickstart.py
