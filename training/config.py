@@ -44,6 +44,7 @@ class TrainConfig:
     stage: int = 3
     stage1_scope: str = "encoder"
     dur_loss: str = "mse"
+    w_dur_total: float = 0.0
     lr_schedule: str = "cosine"
     warmup_steps: int = 0
     min_lr_ratio: float = 0.1
@@ -57,3 +58,9 @@ class TrainConfig:
     w_bap: float = 0.5
     w_voi: float = 0.5
     w_latent: float = 0.1
+    # Extra temporal-difference terms (keep formant/BAP motion sharp).
+    w_mcep_delta: float = 0.0
+    w_bap_delta: float = 0.0
+    # Log-mel-envelope spectral losses (reconstructed from mcep).
+    w_env: float = 0.0
+    w_env_delta: float = 0.0
