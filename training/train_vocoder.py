@@ -155,6 +155,11 @@ def _predictor_loss_cfg(args, out_dir: Path) -> TrainConfig:
         out_dir=out_dir,
         stage=3,
         dur_loss="mse",
+        w_dur_total=args.pred_dur_total_weight,
+        w_mcep=args.pred_mcep_weight,
+        w_mcep_delta=args.pred_mcep_delta_weight,
+        w_env=args.pred_env_weight,
+        w_env_delta=args.pred_env_delta_weight,
         w_latent=args.pred_w_latent,
     )
 
@@ -211,6 +216,16 @@ def main(argv: list[str] | None = None) -> int:
                     help="Freeze predictor and feed GT features to vocoder for the first N steps")
     ap.add_argument("--pred-w-latent", type=float, default=0.0,
                     help="Weight of the latent->0 regularizer (default 0: latent feeds the vocoder)")
+    ap.add_argument("--pred-dur-total-weight", type=float, default=0.0,
+                    help="Extra penalty when total predicted duration differs from target duration")
+    ap.add_argument("--pred-mcep-weight", type=float, default=1.5,
+                    help="Weight of the static mcep L1 term in the predictor loss")
+    ap.add_argument("--pred-mcep-delta-weight", type=float, default=0.0,
+                    help="Relative weight of the mcep temporal-difference term")
+    ap.add_argument("--pred-env-weight", type=float, default=0.0,
+                    help="Weight of the log-mel spectral-envelope L1 loss")
+    ap.add_argument("--pred-env-delta-weight", type=float, default=0.0,
+                    help="Weight of the log-mel spectral-envelope delta loss")
     ap.add_argument("--w-wss", type=float, default=0.0, help="Speaker-similarity loss weight (0 = off)")
     ap.add_argument("--wss-every", type=int, default=1,
                     help="Apply the WSS loss every N steps (1 = every step)")

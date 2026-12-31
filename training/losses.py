@@ -1,6 +1,23 @@
 from __future__ import annotations
 
+import math
+
 import torch
+
+_ENV_BASIS: torch.Tensor | None = None
+
+
+def _env_basis(device: torch.device, dtype: torch.dtype) -> torch.Tensor:
+    """[48, 513] mel-cepstrum synthesis basis (inverse of data/features.py mcep)."""
+    global _ENV_BASIS
+    if _ENV_BASIS is None:
+        n_bins, n_mcep, fs = 513, 48, 24000.0
+        freqs = torch.linspace(0.0, fs / 2.0, n_bins, dtype=torch.float64)
+        hz_to_mel = lambda f: 2595.0 * torch.log10(1.0 + f / 700.0)
+        u = hz_to_mel(freqs) / hz_to_mel(torch.tensor(fs / 2.0, dtype=torch.float64))
+        m = torch.arange(n_mcep, dtype=torch.float64)[:, None]
+        _ENV_BASIS = torch.cos(math.pi * m * u[None, :]).to(torch.float32)
+    return _ENV_BASIS.to(device=device, dtype=dtype)
 
 
 def masked_l1(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
@@ -49,8 +66,17 @@ def delta_std_loss(
 def duration_loss(
     log_dur: torch.Tensor, durs: torch.Tensor, p_mask: torch.Tensor, mode: str = "mse"
 ) -> torch.Tensor:
-    """Duration loss on log-frames. mode: 'mse' (default, v0.3 recipe) or 'l1'."""
-    target = torch.log(durs.clamp(min=1).to(torch.float32))
+    """Duration loss on log-frames. mode: 'mse' (default, v0.3 recipe), 'l1', or 'rel'.
+
+    'rel' compares predicted frames with target frames using relative error, so
+    long segments are not compressed toward the geometric mean.
+    """
+    durs_f = durs.clamp(min=1).to(torch.float32)
+    if mode == "rel":
+        pred = torch.exp(torch.clamp(log_dur, max=4.5))
+        rel = (pred - durs_f) / durs_f
+        return masked_l1(rel, torch.zeros_like(rel), p_mask)
+    target = torch.log(durs_f)
     if mode == "l1":
         return masked_l1(log_dur, target, p_mask)
     return masked_mse(log_dur, target, p_mask)

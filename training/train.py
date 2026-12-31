@@ -23,6 +23,7 @@ from training.config import TrainConfig, lr_scale
 from training.dataset import HOP_80HZ, build_batch, build_vocoder_batch, load_manifest, load_sample
 from training.eval import audio_metrics, duration_eval
 from training.losses import (
+    _env_basis,
     delta_std_loss,
     duration_loss,
     duration_metrics,
@@ -148,6 +149,15 @@ def _resolve_amp(device: str, amp: str) -> tuple[bool, torch.dtype | None, str, 
     raise ValueError(f"Unsupported --amp value: {amp!r}")
 
 
+def _masked_delta_l1(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """L1 distance between consecutive-frame differences."""
+    dm = mask[:, 1:] * mask[:, :-1]
+    if pred.dim() == 3:
+        dm = dm.unsqueeze(-1)
+    diff = (pred[:, 1:] - pred[:, :-1]) - (target[:, 1:] - target[:, :-1])
+    return (torch.abs(diff) * dm).sum() / dm.sum().clamp(min=1.0)
+
+
 def _loss_from_outputs(
     out: dict[str, torch.Tensor],
     batch: dict[str, torch.Tensor],
@@ -157,14 +167,29 @@ def _loss_from_outputs(
     out = {k: v.float() if torch.is_floating_point(v) else v for k, v in out.items()}
     f_mask = batch["f_mask"]
     l_dur = duration_loss(out["log_dur"], batch["durs"].long(), batch["p_mask"], cfg.dur_loss)
+    pred_durs = torch.exp(torch.clamp(out["log_dur"], max=4.5)) * batch["p_mask"]
+    gt_durs = batch["durs"].float() * batch["p_mask"]
+    l_dur_total = (pred_durs.sum(dim=1) / gt_durs.sum(dim=1).clamp(min=1.0) - 1.0).abs().mean()
     if mcep_std is not None:
         scale = mcep_std.detach().to(out["mcep"].device, out["mcep"].dtype).clamp(min=1e-3)
         l_mcep = masked_l1((out["mcep"] - batch["mcep"]) / scale, torch.zeros_like(out["mcep"]), f_mask)
+        l_mcep_delta = _masked_delta_l1(out["mcep"] / scale, batch["mcep"] / scale, f_mask)
     else:
         l_mcep = masked_l1(out["mcep"], batch["mcep"], f_mask)
+        l_mcep_delta = _masked_delta_l1(out["mcep"], batch["mcep"], f_mask)
+    if cfg.w_env > 0.0 or cfg.w_env_delta > 0.0:
+        basis = _env_basis(out["mcep"].device, out["mcep"].dtype)
+        env_p = out["mcep"] @ basis
+        env_g = batch["mcep"] @ basis
+        l_env = masked_l1(env_p, env_g, f_mask)
+        l_env_delta = _masked_delta_l1(env_p, env_g, f_mask)
+    else:
+        l_env = torch.zeros((), device=out["mcep"].device, dtype=out["mcep"].dtype)
+        l_env_delta = torch.zeros_like(l_env)
     l_lf0 = delta_std_loss(out["lf0"], batch["lf0"], f_mask * (batch["voi"] > 0.5).float())
     l_energy = delta_std_loss(out["energy"], batch["energy"], f_mask)
     l_bap = _bap_loss(out["bap"], batch["bap"], f_mask)
+    l_bap_delta = _masked_delta_l1(out["bap"], batch["bap"], f_mask)
     l_voi = masked_bce_logits(
         out["voi"].clamp(1e-4, 1 - 1e-4).logit(), batch["voi"], f_mask
     )
@@ -172,19 +197,29 @@ def _loss_from_outputs(
 
     total = (
         cfg.w_dur * l_dur
+        + cfg.w_dur * cfg.w_dur_total * l_dur_total
         + cfg.w_mcep * l_mcep
+        + cfg.w_mcep * cfg.w_mcep_delta * l_mcep_delta
+        + cfg.w_env * l_env
+        + cfg.w_env_delta * l_env_delta
         + cfg.w_lf0 * l_lf0
         + cfg.w_energy * l_energy
         + cfg.w_bap * l_bap
+        + cfg.w_bap * cfg.w_bap_delta * l_bap_delta
         + cfg.w_voi * l_voi
         + cfg.w_latent * l_latent
     )
     parts = {
         "dur": float(l_dur.detach()),
+        "dur_total": float(l_dur_total.detach()),
         "mcep": float(l_mcep.detach()),
+        "mcep_d": float(l_mcep_delta.detach()),
+        "env": float(l_env.detach()),
+        "env_d": float(l_env_delta.detach()),
         "lf0": float(l_lf0.detach()),
         "energy": float(l_energy.detach()),
         "bap": float(l_bap.detach()),
+        "bap_d": float(l_bap_delta.detach()),
         "voi": float(l_voi.detach()),
         "latent": float(l_latent.detach()),
     }
@@ -246,7 +281,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stage1-scope", choices=["head", "encoder"], default="encoder",
                     help="Stage 1: 'encoder' trains emb+voice_table+encoder+dur_head (default); "
                          "'head' trains dur_head only (needs a trained encoder)")
-    ap.add_argument("--dur-loss", choices=["mse", "l1"], default="mse")
+    ap.add_argument("--dur-loss", choices=["mse", "l1", "rel"], default="mse")
+    ap.add_argument("--dur-total-weight", type=float, default=0.0)
+    ap.add_argument("--mcep-delta-weight", type=float, default=0.0)
+    ap.add_argument("--bap-delta-weight", type=float, default=0.0)
+    ap.add_argument("--env-weight", type=float, default=0.0)
+    ap.add_argument("--env-delta-weight", type=float, default=0.0)
+    ap.add_argument("--latent-weight", type=float, default=0.1)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--weight-decay", type=float, default=0.01)
     ap.add_argument("--lr-schedule", choices=["constant", "cosine"], default="cosine")
@@ -285,6 +326,12 @@ def main(argv: list[str] | None = None) -> int:
         stage=args.stage,
         stage1_scope=args.stage1_scope,
         dur_loss=args.dur_loss,
+        w_dur_total=args.dur_total_weight,
+        w_mcep_delta=args.mcep_delta_weight,
+        w_bap_delta=args.bap_delta_weight,
+        w_env=args.env_weight,
+        w_env_delta=args.env_delta_weight,
+        w_latent=args.latent_weight,
         save_every=args.save_every,
         log_every=args.log_every,
         val_every=args.val_every,
